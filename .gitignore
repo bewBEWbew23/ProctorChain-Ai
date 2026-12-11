@@ -1,0 +1,13 @@
+# Rust build artifacts
+backend/target/
+
+# Node / Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# macOS / IDE metadata
+.DS_Store
+*.swp
+.vscode/
+.idea/
