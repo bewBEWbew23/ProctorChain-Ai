@@ -143,6 +143,11 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordedMimeRef = useRef<string>('video/webm');
+  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  const [recordedKb, setRecordedKb] = useState(0);
   const isDetectingRef = useRef(false);
   const noPersonStreakRef = useRef(0);
   const cooldownRef = useRef<Record<string, number>>({});
@@ -203,6 +208,15 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
   }, []);
 
   const stopWebcam = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore stop race
+      }
+    }
+    mediaRecorderRef.current = null;
+    setIsRecordingVideo(false);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -214,6 +228,87 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
     noPersonStreakRef.current = 0;
   }, []);
 
+  // Start real webcam video recording during EXAM phase
+  const startEvidenceRecording = useCallback((stream: MediaStream) => {
+    if (typeof MediaRecorder === 'undefined') return;
+    recordedChunksRef.current = [];
+    setRecordedKb(0);
+
+    const candidates = [
+      'video/webm;codecs=vp8',
+      'video/webm',
+      'video/mp4',
+    ];
+    const chosenMime =
+      candidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
+
+    try {
+      const options: MediaRecorderOptions = chosenMime
+        ? { mimeType: chosenMime, videoBitsPerSecond: 250_000 }
+        : { videoBitsPerSecond: 250_000 };
+      const recorder = new MediaRecorder(stream, options);
+      recordedMimeRef.current = recorder.mimeType || chosenMime || 'video/webm';
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordedChunksRef.current.push(ev.data);
+          const totalBytes = recordedChunksRef.current.reduce((acc, b) => acc + b.size, 0);
+          setRecordedKb(Math.round(totalBytes / 1024));
+        }
+      };
+
+      recorder.start(1000); // emit chunk every 1s
+      mediaRecorderRef.current = recorder;
+      setIsRecordingVideo(true);
+    } catch {
+      setIsRecordingVideo(false);
+    }
+  }, []);
+
+  // Stop MediaRecorder and convert recorded webcam video clip to Base64 for AES-256 encryption
+  const finalizeRecordedVideo = useCallback(async (): Promise<{
+    base64: string;
+    mime: string;
+  } | null> => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        const onStop = () => {
+          recorder.removeEventListener('stop', onStop);
+          resolve();
+        };
+        recorder.addEventListener('stop', onStop);
+        try {
+          recorder.stop();
+        } catch {
+          resolve();
+        }
+      });
+    }
+    mediaRecorderRef.current = null;
+    setIsRecordingVideo(false);
+
+    if (recordedChunksRef.current.length === 0) return null;
+    const cleanMime = recordedMimeRef.current.split(';')[0] || 'video/webm';
+    const blob = new Blob(recordedChunksRef.current, { type: cleanMime });
+    if (blob.size === 0) return null;
+
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        const commaIdx = result.indexOf(',');
+        if (commaIdx !== -1) {
+          resolve({ base64: result.slice(commaIdx + 1), mime: cleanMime });
+        } else {
+          resolve(null);
+        }
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  }, []);
+
   const startWebcam = useCallback(async () => {
     setWebcamError(null);
     try {
@@ -223,6 +318,9 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
       });
       streamRef.current = stream;
       setWebcamActive(true);
+      if (phase === 'EXAM') {
+        startEvidenceRecording(stream);
+      }
 
       const loaded = await ensureAiModelLoaded();
       if (loaded) {
@@ -239,7 +337,7 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
       );
       setWebcamActive(false);
     }
-  }, [ensureAiModelLoaded, pushAiEvent]);
+  }, [ensureAiModelLoaded, phase, pushAiEvent, startEvidenceRecording]);
 
   useEffect(() => {
     if (webcamActive && videoRef.current && streamRef.current) {
@@ -496,6 +594,9 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
         penalty: 0,
       },
     ]);
+    if (streamRef.current) {
+      startEvidenceRecording(streamRef.current);
+    }
     setPhase('EXAM');
   };
 
@@ -531,6 +632,8 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
           .map((l) => `[${l.time}] [${l.severity}] ${l.eventType} (-${l.penalty}%): ${l.detail}`),
       ].join('\n');
 
+      const recordedVideo = await finalizeRecordedVideo();
+
       const res = await api.submitExam({
         student_id: studentId,
         student_name: studentName,
@@ -541,6 +644,8 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
         ai_integrity_score: aiScore,
         ai_events_summary: summary,
         evidence_clip_log: evidencePayload,
+        video_base64: recordedVideo?.base64,
+        video_mime: recordedVideo?.mime,
       });
 
       stopWebcam();
@@ -942,7 +1047,7 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
                     ● {modelStatus === 'READY' ? 'EDGE AI ACTIVE' : 'TELEMETRY ACTIVE'}
                   </span>
                   <span className="font-mono text-[11px] text-[var(--muted)]">
-                    ALERTS: {violationCount}
+                    {isRecordingVideo ? `REC ${recordedKb} KB • ` : ''}ALERTS: {violationCount}
                   </span>
                 </div>
 
@@ -1221,6 +1326,27 @@ export function ExamRoom({ onExamSubmitted, onGoToExplorer }: Props) {
                     <dt className="text-[10px] text-[var(--muted)]">ENCRYPTED IPFS CID (AES-256-GCM)</dt>
                     <dd className="break-all text-[var(--ok-ink)]">{submitResult.ipfs_cid}</dd>
                   </div>
+                  {submitResult.storage_provider && (
+                    <div>
+                      <dt className="text-[10px] text-[var(--muted)]">OFF-CHAIN STORAGE</dt>
+                      <dd className="text-[var(--text)]">
+                        {submitResult.storage_provider}
+                        {submitResult.gateway_url && (
+                          <>
+                            {' — '}
+                            <a
+                              href={submitResult.gateway_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline text-[var(--accent)]"
+                            >
+                              เปิดไฟล์เข้ารหัสบน Pinata Cloud
+                            </a>
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </div>
             )}

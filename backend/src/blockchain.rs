@@ -1,12 +1,15 @@
 use std::collections::HashMap;
 
 use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::consensus::{default_validators, run_poia_consensus, simulate_51_attack};
 use crate::crypto::{
     decrypt_evidence_aes256, encrypt_evidence_aes256, hash_exam_score, hash_student_id, sha256_hex,
+    EncryptedPackage,
 };
+use crate::storage::StoredEncryptedObject;
 use crate::models::{
     AnalyticsOverview, AttackSimulationRequest, AttackSimulationResult, Block,
     BlockVerificationDetail, ConsensusSummary, CourseStat, DecryptRequest, DecryptResponse,
@@ -14,6 +17,39 @@ use crate::models::{
     StudentTrustProfile, SubmitExamRequest, SubmitExamResponse, TamperRequest, UniversityDbRecord,
     ValidatorNode, VerificationReport,
 };
+
+/// Unified off-chain evidence payload encrypted together with AES-256-GCM.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvidenceBundle {
+    pub ai_log: String,
+    pub video_base64: Option<String>,
+    pub video_mime: Option<String>,
+}
+
+impl EvidenceBundle {
+    pub fn encode(ai_log: &str, video_base64: Option<String>, video_mime: Option<String>) -> String {
+        serde_json::to_string(&Self {
+            ai_log: ai_log.to_string(),
+            video_base64,
+            video_mime,
+        })
+        .unwrap_or_else(|_| ai_log.to_string())
+    }
+
+    pub fn decode(plaintext: &str) -> (String, Option<String>) {
+        if let Ok(bundle) = serde_json::from_str::<EvidenceBundle>(plaintext) {
+            let video_data_url = bundle.video_base64.map(|b64| {
+                let mime = bundle
+                    .video_mime
+                    .unwrap_or_else(|| "video/webm".to_string());
+                format!("data:{};base64,{}", mime, b64)
+            });
+            (bundle.ai_log, video_data_url)
+        } else {
+            (plaintext.to_string(), None)
+        }
+    }
+}
 
 pub struct ProctorChainState {
     pub chain: Vec<Block>,
@@ -90,6 +126,8 @@ impl ProctorChainState {
                     ai_integrity_score: 97.4,
                     ai_events_summary: "0 violations | Continuous face match 99.6% | Single active browser window".to_string(),
                     evidence_clip_log: "[AI-LOG 09:00-09:30] FaceID=Verified(99.6%); GazeDrift=0.4%; AudioAnomaly=None; ScreenLock=Active; ClipFrames=54000".to_string(),
+                    video_base64: None,
+                    video_mime: None,
                 },
             ),
             (
@@ -104,6 +142,8 @@ impl ProctorChainState {
                     ai_integrity_score: 95.8,
                     ai_events_summary: "0 violations | Continuous face match 98.9% | Clean desk environment".to_string(),
                     evidence_clip_log: "[AI-LOG 09:45-10:15] FaceID=Verified(98.9%); GazeDrift=1.1%; AudioAnomaly=None; ScreenLock=Active; ClipFrames=54000".to_string(),
+                    video_base64: None,
+                    video_mime: None,
                 },
             ),
             (
@@ -118,6 +158,8 @@ impl ProctorChainState {
                     ai_integrity_score: 92.6,
                     ai_events_summary: "Minor head turn (3s) | No secondary device detected | Clean submission".to_string(),
                     evidence_clip_log: "[AI-LOG 13:00-13:40] FaceID=Verified(98.2%); GazeDrift=3.2%; SecondaryObject=None; AudioAnomaly=None; ClipFrames=72000".to_string(),
+                    video_base64: None,
+                    video_mime: None,
                 },
             ),
             (
@@ -132,6 +174,8 @@ impl ProctorChainState {
                     ai_integrity_score: 62.0,
                     ai_events_summary: "ALERT: Smartphone detected near desk (18s) + Off-screen gaze 42s -> Flagged for Committee Review".to_string(),
                     evidence_clip_log: "[AI-ALERT-CLIP 15:04:12-15:05:10] ObjectDetect=Smartphone(conf=0.91); GazeAway=42s; TabSwitch=2; Action=EncryptedClipArchivedToIPFS".to_string(),
+                    video_base64: None,
+                    video_mime: None,
                 },
             ),
             (
@@ -146,6 +190,8 @@ impl ProctorChainState {
                     ai_integrity_score: 94.1,
                     ai_events_summary: "0 violations | Verified webcam & screen capture | Full integrity pass".to_string(),
                     evidence_clip_log: "[AI-LOG 10:30-11:05] FaceID=Verified(99.1%); GazeDrift=1.8%; AudioAnomaly=None; ScreenLock=Active; ClipFrames=63000".to_string(),
+                    video_base64: None,
+                    video_mime: None,
                 },
             ),
         ];
@@ -183,49 +229,28 @@ impl ProctorChainState {
         sha256_hex(&canonical)
     }
 
-    /// Submit a new AI-proctored exam -> Encrypt evidence (AES-256) -> Run PoIA Consensus -> Append Block.
-    pub fn submit_exam(&mut self, req: SubmitExamRequest) -> SubmitExamResponse {
-        self.submit_exam_with_timestamp(req, None)
-    }
-
-    fn submit_exam_with_timestamp(
+    /// Finalize an already-encrypted & stored exam submission via PoIA Consensus and append Block.
+    pub fn finalize_exam_submission(
         &mut self,
         req: SubmitExamRequest,
+        record_id: String,
+        encrypted: EncryptedPackage,
+        stored: StoredEncryptedObject,
         custom_timestamp: Option<String>,
     ) -> SubmitExamResponse {
         let timestamp = custom_timestamp.unwrap_or_else(|| Utc::now().to_rfc3339());
-        let record_id = format!("EXAM-{}", &Uuid::new_v4().to_string()[..8].to_uppercase());
+        let has_video_clip = req
+            .video_base64
+            .as_ref()
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
 
-        // 1. Encrypt off-chain evidence clip/AI log with AES-256-GCM before uploading to simulated IPFS
-        let encrypted = match encrypt_evidence_aes256(&req.evidence_clip_log) {
-            Ok(pkg) => pkg,
-            Err(err) => {
-                return SubmitExamResponse {
-                    accepted: false,
-                    message: format!("Encryption failed: {}", err),
-                    block: None,
-                    consensus: ConsensusSummary {
-                        mechanism: "Proof of Integrity Authority (PoIA)".to_string(),
-                        total_weight: 0.0,
-                        approved_weight: 0.0,
-                        approval_percentage: 0.0,
-                        required_threshold_pct: 66.7,
-                        approved_organizations: 0,
-                        required_organizations: 3,
-                        accepted: false,
-                        votes: vec![],
-                    },
-                    ipfs_cid: None,
-                }
-            }
-        };
-
-        // 2. Hash sensitive student ID (PDPA) and official exam score using SHA-256
+        // 1. Hash sensitive student ID (PDPA) and official exam score using SHA-256
         let student_id_hash = hash_student_id(&req.student_id);
         let score_sha256 =
             hash_exam_score(&req.student_id, &req.course_code, req.exam_score, &timestamp);
 
-        // 3. Determine AI Integrity Status, Trust Score & Digital Badge
+        // 2. Determine AI Integrity Status, Trust Score & Digital Badge
         let is_clean = req.ai_integrity_score >= 80.0;
         let integrity_status = if is_clean {
             "VERIFIED_CLEAN".to_string()
@@ -251,12 +276,12 @@ impl ProctorChainState {
             integrity_status,
             evidence_sha256: encrypted.plaintext_hash.clone(),
             score_sha256,
-            ipfs_cid: encrypted.ipfs_cid.clone(),
+            ipfs_cid: stored.cid.clone(),
             trust_score_awarded,
             badge_awarded,
         };
 
-        // 4. Run PoIA Weighted BFT Consensus across all 5 Institutional Validator Nodes
+        // 3. Run PoIA Weighted BFT Consensus across all 5 Institutional Validator Nodes
         let prev_block = self.chain.last().expect("Chain always has genesis block");
         let previous_hash = prev_block.block_hash.clone();
         let next_index = prev_block.index + 1;
@@ -279,10 +304,12 @@ impl ProctorChainState {
                 block: None,
                 consensus,
                 ipfs_cid: None,
+                storage_provider: None,
+                gateway_url: None,
             };
         }
 
-        // 5. Compute SHA-256 Block Hash & append Block to Chain
+        // 4. Compute SHA-256 Block Hash & append Block to Chain
         let block_hash =
             Self::calculate_block_hash(next_index, &timestamp, &previous_hash, &exam_record);
 
@@ -295,16 +322,20 @@ impl ProctorChainState {
             block_hash,
         };
 
-        // 6. Store Off-Chain encrypted file in simulated IPFS & PII/AES-key in University DB
-        let file_size_kb = ((req.evidence_clip_log.len() as u32) * 12).max(240);
+        // 5. Store Off-Chain encrypted file reference & PII/AES-key in University DB
+        let file_size_kb = ((encrypted.ciphertext_hex.len() as u32) / 2048).max(1);
         self.ipfs_storage.insert(
-            encrypted.ipfs_cid.clone(),
+            stored.cid.clone(),
             OffChainIpfsObject {
-                cid: encrypted.ipfs_cid.clone(),
+                cid: stored.cid.clone(),
                 ciphertext_hex: encrypted.ciphertext_hex,
                 nonce_hex: encrypted.nonce_hex,
                 file_size_kb,
                 encryption_algo: "AES-256-GCM".to_string(),
+                storage_provider: stored.storage_provider.clone(),
+                gateway_url: stored.gateway_url.clone(),
+                local_file_path: Some(stored.local_file_path),
+                has_video_clip,
                 tampered_note: None,
             },
         );
@@ -319,7 +350,7 @@ impl ProctorChainState {
                 course_code: req.course_code.trim().to_uppercase(),
                 exam_score: req.exam_score,
                 exam_timestamp: timestamp,
-                ipfs_cid: encrypted.ipfs_cid.clone(),
+                ipfs_cid: stored.cid.clone(),
                 aes_256_key_hex: encrypted.aes_key_hex,
                 ai_events_summary: req.ai_events_summary,
             },
@@ -335,8 +366,56 @@ impl ProctorChainState {
             ),
             block: Some(new_block),
             consensus,
-            ipfs_cid: Some(encrypted.ipfs_cid),
+            ipfs_cid: Some(stored.cid),
+            storage_provider: Some(stored.storage_provider),
+            gateway_url: stored.gateway_url,
         }
+    }
+
+    fn submit_exam_with_timestamp(
+        &mut self,
+        req: SubmitExamRequest,
+        custom_timestamp: Option<String>,
+    ) -> SubmitExamResponse {
+        let record_id = format!("EXAM-{}", &Uuid::new_v4().to_string()[..8].to_uppercase());
+        let bundle_json = EvidenceBundle::encode(
+            &req.evidence_clip_log,
+            req.video_base64.clone(),
+            req.video_mime.clone(),
+        );
+        let encrypted = match encrypt_evidence_aes256(&bundle_json) {
+            Ok(pkg) => pkg,
+            Err(err) => {
+                return SubmitExamResponse {
+                    accepted: false,
+                    message: format!("Encryption failed: {}", err),
+                    block: None,
+                    consensus: ConsensusSummary {
+                        mechanism: "Proof of Integrity Authority (PoIA)".to_string(),
+                        total_weight: 0.0,
+                        approved_weight: 0.0,
+                        approval_percentage: 0.0,
+                        required_threshold_pct: 66.7,
+                        approved_organizations: 0,
+                        required_organizations: 3,
+                        accepted: false,
+                        votes: vec![],
+                    },
+                    ipfs_cid: None,
+                    storage_provider: None,
+                    gateway_url: None,
+                }
+            }
+        };
+
+        let stored = StoredEncryptedObject {
+            cid: encrypted.ipfs_cid.clone(),
+            storage_provider: "Seeded Local Encrypted Vault".to_string(),
+            gateway_url: None,
+            local_file_path: format!("offchain_storage/{}.enc", encrypted.ipfs_cid),
+        };
+
+        self.finalize_exam_submission(req, record_id, encrypted, stored, custom_timestamp)
     }
 
     /// Full Data Verification: checks On-Chain Block Hashes, Previous-Hash Links,
@@ -529,12 +608,19 @@ impl ProctorChainState {
             return Err("Genesis block has no encrypted exam evidence".to_string());
         }
 
+        let ipfs_obj_opt = self.ipfs_storage.get(&block.data.ipfs_cid);
+        let storage_provider = ipfs_obj_opt.map(|o| o.storage_provider.clone());
+        let gateway_url = ipfs_obj_opt.and_then(|o| o.gateway_url.clone());
+
         // Enforce PDPA role access control: only Exam Investigation Committee may access AES-256 key
         if req.committee_role != "EXAM_COMMITTEE" {
             return Ok(DecryptResponse {
                 authorized: false,
                 ipfs_cid: block.data.ipfs_cid.clone(),
                 decrypted_evidence: None,
+                decrypted_video_data_url: None,
+                storage_provider,
+                gateway_url,
                 computed_sha256: None,
                 onchain_sha256: block.data.evidence_sha256.clone(),
                 hash_matches_onchain: false,
@@ -546,9 +632,7 @@ impl ProctorChainState {
             .university_db
             .get(&block.data.record_id)
             .ok_or_else(|| "University DB key record missing".to_string())?;
-        let ipfs_obj = self
-            .ipfs_storage
-            .get(&block.data.ipfs_cid)
+        let ipfs_obj = ipfs_obj_opt
             .ok_or_else(|| "IPFS encrypted payload missing".to_string())?;
 
         match decrypt_evidence_aes256(
@@ -559,10 +643,14 @@ impl ProctorChainState {
             Ok(plaintext) => {
                 let computed = sha256_hex(&plaintext);
                 let matches = computed == block.data.evidence_sha256;
+                let (ai_log, video_data_url) = EvidenceBundle::decode(&plaintext);
                 Ok(DecryptResponse {
                     authorized: true,
                     ipfs_cid: block.data.ipfs_cid.clone(),
-                    decrypted_evidence: Some(plaintext),
+                    decrypted_evidence: Some(ai_log),
+                    decrypted_video_data_url: video_data_url,
+                    storage_provider,
+                    gateway_url,
                     computed_sha256: Some(computed),
                     onchain_sha256: block.data.evidence_sha256.clone(),
                     hash_matches_onchain: matches,
@@ -577,6 +665,9 @@ impl ProctorChainState {
                 authorized: true,
                 ipfs_cid: block.data.ipfs_cid.clone(),
                 decrypted_evidence: None,
+                decrypted_video_data_url: None,
+                storage_provider,
+                gateway_url,
                 computed_sha256: None,
                 onchain_sha256: block.data.evidence_sha256.clone(),
                 hash_matches_onchain: false,

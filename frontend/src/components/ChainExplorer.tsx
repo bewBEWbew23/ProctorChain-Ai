@@ -463,9 +463,37 @@ export function ChainExplorer({
                   </div>
                   {selectedIpfs ? (
                     <>
-                      <div className="font-mono text-[11px] text-[var(--muted)]">
-                        {selectedIpfs.encryption_algo} • {selectedIpfs.file_size_kb} KB
+                      <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px] text-[var(--muted)]">
+                        <span>
+                          {selectedIpfs.encryption_algo} • {selectedIpfs.file_size_kb} KB
+                        </span>
+                        {selectedIpfs.has_video_clip && (
+                          <span
+                            className="rounded-[2px] border px-1.5 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--accent-tint)',
+                              borderColor: 'var(--accent)',
+                              color: 'var(--accent)',
+                            }}
+                          >
+                            VIDEO CLIP RECORDED
+                          </span>
+                        )}
                       </div>
+                      <div className="text-[11px] text-[var(--text)]">
+                        <span className="text-[var(--muted)]">Storage: </span>
+                        {selectedIpfs.storage_provider}
+                      </div>
+                      {selectedIpfs.gateway_url && (
+                        <a
+                          href={selectedIpfs.gateway_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block font-mono text-[11px] underline text-[var(--accent)]"
+                        >
+                          เปิดไฟล์เข้ารหัส (.enc) บน Pinata Cloud →
+                        </a>
+                      )}
                       <div className="break-all rounded-[4px] border border-[var(--border)] bg-[var(--surface-sunk)] p-2.5 font-mono text-[10px] text-[var(--muted)]">
                         {selectedIpfs.ciphertext_hex.slice(0, 140)}…
                       </div>
@@ -527,6 +555,19 @@ export function ChainExplorer({
                         {decryptResult.authorized ? 'COMMITTEE DECRYPTED' : 'ACCESS DENIED (PDPA)'}
                       </div>
                       <p className="leading-snug">{decryptResult.message}</p>
+                      {decryptResult.decrypted_video_data_url && (
+                        <div className="mt-2.5 space-y-1">
+                          <div className="font-mono text-[10px] font-semibold uppercase text-[var(--ok-ink)]">
+                            Decrypted Webcam Evidence Clip (AES-256-GCM → Verified SHA-256)
+                          </div>
+                          <video
+                            src={decryptResult.decrypted_video_data_url}
+                            controls
+                            playsInline
+                            className="w-full rounded-[4px] border border-[var(--ok-border)] bg-[#1b1917]"
+                          />
+                        </div>
+                      )}
                       {decryptResult.decrypted_evidence && (
                         <pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-[2px] border border-[var(--ok-border)] bg-[var(--surface)] p-2 font-mono text-[10px] text-[var(--text)]">
                           {decryptResult.decrypted_evidence}

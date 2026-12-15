@@ -81,6 +81,10 @@ export interface OffChainIpfsObject {
   nonce_hex: string;
   file_size_kb: number;
   encryption_algo: string;
+  storage_provider: string;
+  gateway_url: string | null;
+  local_file_path: string | null;
+  has_video_clip: boolean;
   tampered_note: string | null;
 }
 
@@ -113,6 +117,8 @@ export interface SubmitExamRequest {
   ai_integrity_score: number;
   ai_events_summary: string;
   evidence_clip_log: string;
+  video_base64?: string;
+  video_mime?: string;
 }
 
 export interface SubmitExamResponse {
@@ -121,6 +127,8 @@ export interface SubmitExamResponse {
   block: Block | null;
   consensus: ConsensusSummary;
   ipfs_cid: string | null;
+  storage_provider?: string | null;
+  gateway_url?: string | null;
 }
 
 export interface AttackSimulationResult {
@@ -138,6 +146,9 @@ export interface DecryptResponse {
   authorized: boolean;
   ipfs_cid: string;
   decrypted_evidence: string | null;
+  decrypted_video_data_url: string | null;
+  storage_provider: string | null;
+  gateway_url: string | null;
   computed_sha256: string | null;
   onchain_sha256: string;
   hash_matches_onchain: boolean;

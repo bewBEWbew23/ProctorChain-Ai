@@ -70,6 +70,10 @@ pub struct OffChainIpfsObject {
     pub nonce_hex: String,
     pub file_size_kb: u32,
     pub encryption_algo: String,
+    pub storage_provider: String,
+    pub gateway_url: Option<String>,
+    pub local_file_path: Option<String>,
+    pub has_video_clip: bool,
     pub tampered_note: Option<String>,
 }
 
@@ -118,6 +122,10 @@ pub struct SubmitExamRequest {
     pub ai_integrity_score: f64,
     pub ai_events_summary: String,
     pub evidence_clip_log: String,
+    /// Optional base64-encoded webcam evidence video recorded during exam
+    pub video_base64: Option<String>,
+    /// Optional video MIME type (e.g., "video/webm" or "video/mp4")
+    pub video_mime: Option<String>,
 }
 
 /// Response from submitting an exam through PoIA Consensus.
@@ -128,6 +136,8 @@ pub struct SubmitExamResponse {
     pub block: Option<Block>,
     pub consensus: ConsensusSummary,
     pub ipfs_cid: Option<String>,
+    pub storage_provider: Option<String>,
+    pub gateway_url: Option<String>,
 }
 
 /// Verification detail for a single block (both On-chain and Off-chain checks).
@@ -194,6 +204,9 @@ pub struct DecryptResponse {
     pub authorized: bool,
     pub ipfs_cid: String,
     pub decrypted_evidence: Option<String>,
+    pub decrypted_video_data_url: Option<String>,
+    pub storage_provider: Option<String>,
+    pub gateway_url: Option<String>,
     pub computed_sha256: Option<String>,
     pub onchain_sha256: String,
     pub hash_matches_onchain: bool,

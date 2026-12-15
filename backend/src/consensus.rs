@@ -113,7 +113,7 @@ pub fn run_poia_consensus(
         {
             rejection_reasons.push("Invalid SHA-256 cryptographic commitment");
         }
-        if !record.ipfs_cid.starts_with("QmPc") {
+        if !(record.ipfs_cid.starts_with("Qm") || record.ipfs_cid.starts_with("baf")) {
             rejection_reasons.push("Missing or malformed encrypted IPFS CID");
         }
 

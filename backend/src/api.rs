@@ -1,19 +1,23 @@
 use std::sync::{Arc, RwLock};
 
 use axum::{
-    extract::State,
+    extract::{DefaultBodyLimit, State},
     http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
     Json, Router,
 };
 use serde::Serialize;
+use uuid::Uuid;
 
-use crate::blockchain::ProctorChainState;
+use crate::blockchain::{EvidenceBundle, ProctorChainState};
+use crate::crypto::encrypt_evidence_aes256;
 use crate::models::{
-    AttackSimulationRequest, Block, DecryptRequest, OffChainIpfsObject, RecruiterVerifyRequest,
-    SubmitExamRequest, TamperRequest, ValidatorNode, VerificationReport,
+    AttackSimulationRequest, Block, ConsensusSummary, DecryptRequest, OffChainIpfsObject,
+    RecruiterVerifyRequest, SubmitExamRequest, SubmitExamResponse, TamperRequest, ValidatorNode,
+    VerificationReport,
 };
+use crate::storage::store_encrypted_evidence;
 
 pub type SharedState = Arc<RwLock<ProctorChainState>>;
 
@@ -50,6 +54,7 @@ pub fn build_router(state: SharedState) -> Router {
         .route("/api/recruiter-verify", post(recruiter_verify))
         .route("/api/analytics", get(get_analytics))
         .route("/api/reset", post(reset_chain))
+        .layer(DefaultBodyLimit::max(25 * 1024 * 1024))
         .with_state(state)
 }
 
@@ -64,7 +69,18 @@ async fn health() -> impl IntoResponse {
 async fn get_chain(State(state): State<SharedState>) -> impl IntoResponse {
     let guard = state.read().expect("state lock poisoned");
     let verification = guard.verify_chain();
-    let ipfs_objects: Vec<OffChainIpfsObject> = guard.ipfs_storage.values().cloned().collect();
+    // Truncate huge video ciphertext preview in overview list to keep GET /api/chain fast
+    let ipfs_objects: Vec<OffChainIpfsObject> = guard
+        .ipfs_storage
+        .values()
+        .map(|obj| {
+            let mut copy = obj.clone();
+            if copy.ciphertext_hex.len() > 240 {
+                copy.ciphertext_hex = format!("{}...", &copy.ciphertext_hex[..240]);
+            }
+            copy
+        })
+        .collect();
     let university_db_records: Vec<OffChainDbSummary> = guard
         .university_db
         .values()
@@ -93,8 +109,54 @@ async fn submit_exam(
     State(state): State<SharedState>,
     Json(payload): Json<SubmitExamRequest>,
 ) -> impl IntoResponse {
+    let record_id = format!("EXAM-{}", &Uuid::new_v4().to_string()[..8].to_uppercase());
+
+    // 1. Bundle AI log + optional webcam video and encrypt with AES-256-GCM before lock
+    let bundle_json = EvidenceBundle::encode(
+        &payload.evidence_clip_log,
+        payload.video_base64.clone(),
+        payload.video_mime.clone(),
+    );
+
+    let encrypted = match encrypt_evidence_aes256(&bundle_json) {
+        Ok(pkg) => pkg,
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(SubmitExamResponse {
+                    accepted: false,
+                    message: format!("AES-256 encryption failed: {}", err),
+                    block: None,
+                    consensus: ConsensusSummary {
+                        mechanism: "Proof of Integrity Authority (PoIA)".to_string(),
+                        total_weight: 0.0,
+                        approved_weight: 0.0,
+                        approval_percentage: 0.0,
+                        required_threshold_pct: 66.7,
+                        approved_organizations: 0,
+                        required_organizations: 3,
+                        accepted: false,
+                        votes: vec![],
+                    },
+                    ipfs_cid: None,
+                    storage_provider: None,
+                    gateway_url: None,
+                }),
+            );
+        }
+    };
+
+    // 2. Persist encrypted `.enc` file locally AND pin to Pinata IPFS Cloud if PINATA_JWT is set
+    let stored = store_encrypted_evidence(
+        &record_id,
+        &encrypted.nonce_hex,
+        &encrypted.ciphertext_hex,
+    )
+    .await;
+
+    // 3. Acquire write lock, run PoIA Consensus, and append Block to Chain
     let mut guard = state.write().expect("state lock poisoned");
-    let result = guard.submit_exam(payload);
+    let result = guard.finalize_exam_submission(payload, record_id, encrypted, stored, None);
     let status = if result.accepted {
         StatusCode::CREATED
     } else {
