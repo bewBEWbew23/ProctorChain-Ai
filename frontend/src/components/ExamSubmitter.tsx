@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Cpu, Lock, PlusCircle, ShieldCheck, Sparkles, Vote } from 'lucide-react';
+import { CheckCircle2, Cpu, Lock, PlusSquare, ShieldCheck, Vote } from 'lucide-react';
 import { api } from '../api';
 import type { SubmitExamRequest, SubmitExamResponse } from '../types';
 
@@ -15,7 +15,8 @@ const CLEAN_PRESET: SubmitExamRequest = {
   course_name: 'Distributed Systems & Consensus',
   exam_score: 94.0,
   ai_integrity_score: 96.8,
-  ai_events_summary: '0 violations | Continuous face verification 99.4% | Single active exam window',
+  ai_events_summary:
+    '0 violations | Continuous face verification 99.4% | Single active exam window',
   evidence_clip_log:
     '[AI-LOG 14:00-14:45] FaceID=Verified(99.4%); GazeDrift=0.7%; SecondaryDevice=None; Audio=Quiet; ClipFrames=81000',
 };
@@ -28,7 +29,8 @@ const FLAGGED_PRESET: SubmitExamRequest = {
   course_name: 'Introduction to Blockchain Technology',
   exam_score: 81.0,
   ai_integrity_score: 58.5,
-  ai_events_summary: 'ALERT: Multiple faces detected (12s) + Browser tab switched 3 times -> Encrypted clip archived',
+  ai_events_summary:
+    'ALERT: Multiple faces detected (12s) + Browser tab switched 3 times -> Encrypted clip archived',
   evidence_clip_log:
     '[AI-ALERT-CLIP 16:12:03-16:13:15] FaceCount=2(conf=0.94); TabSwitch=3; VoiceDetected=True; Action=FlaggedForCommittee',
 };
@@ -48,7 +50,7 @@ export function ExamSubmitter({ onBlockAdded }: Props) {
       setResult(res);
       await onBlockAdded();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit exam');
+      setError(err instanceof Error ? err.message : 'บันทึก Block ไม่สำเร็จ');
     } finally {
       setSubmitting(false);
     }
@@ -56,229 +58,274 @@ export function ExamSubmitter({ onBlockAdded }: Props) {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-7"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+      {/* Left: Entry Form (7 cols) */}
+      <form onSubmit={handleSubmit} className="panel lg:col-span-7">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-white">
-              Add New Exam Block (AI Proctoring + PoIA Consensus)
+            <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+              MANUAL BLOCK ENTRY • POST /API/EXAMS
+            </div>
+            <h2 className="mt-0.5 text-[18px] font-semibold text-[var(--text)]">
+              บันทึกผลสอบและรัน PoIA Consensus
             </h2>
-            <p className="text-sm text-slate-400">
-              จำลองการส่งผลสอบออนไลน์ → เข้ารหัสหลักฐาน AES-256 → 5 Validator Nodes โหวตเห็นพ้อง → สร้าง Block ใหม่
-            </p>
           </div>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setForm(CLEAN_PRESET)}
-              className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
+              className="btn-secondary !px-3 !text-[12px]"
             >
-              ตัวอย่าง: สอบโปร่งใส (96.8%)
+              ชุดข้อมูล: โปร่งใส (96.8%)
             </button>
             <button
               type="button"
               onClick={() => setForm(FLAGGED_PRESET)}
-              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/20"
+              className="btn-secondary !px-3 !text-[12px]"
             >
-              ตัวอย่าง: AI แจ้งเตือนทุจริต (58.5%)
+              ชุดข้อมูล: แจ้งเตือน (58.5%)
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">รหัสนักศึกษา (จะถูก Hash ด้วย SHA-256)</label>
-            <input
-              required
-              value={form.student_id}
-              onChange={(e) => setForm({ ...form, student_id: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
+        <div className="space-y-4 p-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                รหัสนักศึกษา (Hash ด้วย SHA-256)
+              </label>
+              <input
+                required
+                value={form.student_id}
+                onChange={(e) => setForm({ ...form, student_id: e.target.value })}
+                className="input-field font-mono"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                ชื่อ-นามสกุล (เก็บเฉพาะ Off-Chain DB)
+              </label>
+              <input
+                required
+                value={form.student_name}
+                onChange={(e) => setForm({ ...form, student_name: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                รหัสวิชา
+              </label>
+              <input
+                required
+                value={form.course_code}
+                onChange={(e) => setForm({ ...form, course_code: e.target.value })}
+                className="input-field font-mono"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                สาขา / สำนักวิชา
+              </label>
+              <input
+                required
+                value={form.faculty}
+                onChange={(e) => setForm({ ...form, faculty: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                ชื่อรายวิชา
+              </label>
+              <input
+                required
+                value={form.course_name}
+                onChange={(e) => setForm({ ...form, course_name: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                คะแนนสอบ (0–100)
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="100"
+                required
+                value={form.exam_score}
+                onChange={(e) => setForm({ ...form, exam_score: Number(e.target.value) })}
+                className="input-field font-mono"
+              />
+            </div>
+            <div>
+              <label className="mb-1 flex justify-between text-[12px] font-medium text-[var(--muted)]">
+                <span>AI Integrity Score (เกณฑ์ ≥ 80%)</span>
+                <span
+                  className="font-mono font-semibold"
+                  style={{
+                    color: form.ai_integrity_score >= 80 ? 'var(--ok-ink)' : 'var(--warn-ink)',
+                  }}
+                >
+                  {form.ai_integrity_score}%
+                </span>
+              </label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="0.5"
+                value={form.ai_integrity_score}
+                onChange={(e) => setForm({ ...form, ai_integrity_score: Number(e.target.value) })}
+                className="mt-2.5 w-full accent-[var(--accent)]"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                สรุปเหตุการณ์จาก AI
+              </label>
+              <input
+                required
+                value={form.ai_events_summary}
+                onChange={(e) => setForm({ ...form, ai_events_summary: e.target.value })}
+                className="input-field"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[12px] font-medium text-[var(--muted)]">
+                AI Telemetry / Evidence Payload (เข้ารหัส AES-256-GCM ก่อนเก็บ IPFS)
+              </label>
+              <textarea
+                rows={2}
+                required
+                value={form.evidence_clip_log}
+                onChange={(e) => setForm({ ...form, evidence_clip_log: e.target.value })}
+                className="input-field font-mono text-[12px]"
+              />
+            </div>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">ชื่อนักศึกษา (เก็บเฉพาะ Off-Chain DB)</label>
-            <input
-              required
-              value={form.student_name}
-              onChange={(e) => setForm({ ...form, student_name: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">รหัสวิชา</label>
-            <input
-              required
-              value={form.course_code}
-              onChange={(e) => setForm({ ...form, course_code: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">สาขา / คณะ</label>
-            <input
-              required
-              value={form.faculty}
-              onChange={(e) => setForm({ ...form, faculty: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">ชื่อรายวิชา</label>
-            <input
-              required
-              value={form.course_name}
-              onChange={(e) => setForm({ ...form, course_name: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              คะแนนสอบ (0–100) — เก็บ Off-Chain + Hash On-Chain
-            </label>
-            <input
-              type="number"
-              step="0.5"
-              min="0"
-              max="100"
-              required
-              value={form.exam_score}
-              onChange={(e) => setForm({ ...form, exam_score: Number(e.target.value) })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 flex justify-between text-xs font-medium text-slate-300">
-              <span>AI Integrity Score (เกณฑ์โปร่งใส ≥ 80%)</span>
-              <span
-                className={`font-bold ${
-                  form.ai_integrity_score >= 80 ? 'text-emerald-400' : 'text-amber-400'
-                }`}
-              >
-                {form.ai_integrity_score}%
-              </span>
-            </label>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="0.5"
-              value={form.ai_integrity_score}
-              onChange={(e) => setForm({ ...form, ai_integrity_score: Number(e.target.value) })}
-              className="mt-2 w-full accent-indigo-500"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              สรุปพฤติกรรมจาก AI Proctoring
-            </label>
-            <input
-              required
-              value={form.ai_events_summary}
-              onChange={(e) => setForm({ ...form, ai_events_summary: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              ข้อมูลคลิปวิดีโอ & AI Log ดิบ (จะถูกเข้ารหัส AES-256-GCM ก่อนเก็บลง IPFS)
-            </label>
-            <textarea
-              rows={2}
-              required
-              value={form.evidence_clip_log}
-              onChange={(e) => setForm({ ...form, evidence_clip_log: e.target.value })}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 font-mono text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-            />
+
+          {error && (
+            <div
+              className="rounded-[4px] border px-3.5 py-2.5 text-[13px]"
+              style={{
+                backgroundColor: 'var(--err-bg)',
+                borderColor: 'var(--err-border)',
+                color: 'var(--err-ink)',
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          <div className="border-t border-[var(--border)] pt-4">
+            <button type="submit" disabled={submitting} className="btn-primary w-full">
+              <PlusSquare className="h-4 w-4" strokeWidth={1.6} />
+              {submitting
+                ? 'กำลังเข้ารหัส AES-256 และโหวต PoIA Consensus...'
+                : 'ส่งเข้า PoIA Consensus และสร้าง Block ใหม่'}
+            </button>
           </div>
         </div>
-
-        {error && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 p-3 text-sm text-rose-200">
-            {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-950/50 transition hover:bg-indigo-500 disabled:opacity-50"
-        >
-          <PlusCircle className="h-4 w-4" />
-          {submitting
-            ? 'กำลังเข้ารหัส AES-256 & รัน PoIA Consensus...'
-            : 'ส่งเข้า PoIA Consensus & เพิ่ม Block ใหม่ลง Blockchain'}
-        </button>
       </form>
 
-      {/* Right Column: Live Consensus & Pipeline Result */}
-      <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 lg:col-span-5">
-        <h3 className="flex items-center gap-2 text-base font-semibold text-white">
-          <Vote className="h-4 w-4 text-indigo-400" />
-          PoIA Consensus Execution Pipeline
-        </h3>
-
-        <div className="space-y-2.5 text-xs text-slate-300">
-          <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-            <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />
-            <div>
-              <div className="font-semibold text-white">1. AI Proctoring & PDPA Hashing</div>
-              <div className="text-slate-400">Hash รหัสนักศึกษา + ผลสอบด้วย SHA-256 เพื่อไม่ให้ PII รั่วไหลบนเชน</div>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-            <div>
-              <div className="font-semibold text-white">2. AES-256-GCM Encryption → IPFS</div>
-              <div className="text-slate-400">เข้ารหัสคลิป/AI Log ลง IPFS ได้ CID และเก็บ AES Key ไว้เฉพาะฐานข้อมูลมหาวิทยาลัย</div>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <div>
-              <div className="font-semibold text-white">3. PoIA Weighted BFT (≥ 66.7% & ≥ 3 Orgs)</div>
-              <div className="text-slate-400">5 Nodes อิสระตรวจสอบความถูกต้อง โหวตผ่านแล้วรับ +10 V-Credit และออก Trust Score/Badge</div>
-            </div>
-          </div>
+      {/* Right: Pipeline Spec & Live Result (5 cols) */}
+      <aside className="panel lg:col-span-5">
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-5 py-4">
+          <Vote className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+          <h3 className="text-[14px] font-semibold text-[var(--text)]">
+            ขั้นตอนการประมวลผลใน Rust Core
+          </h3>
         </div>
 
-        {result && (
-          <div className="space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-              <Sparkles className="h-4 w-4" />
-              {result.message}
-            </div>
-            {result.block && (
-              <div className="space-y-1 rounded-lg bg-slate-950/80 p-3 font-mono text-[11px] text-slate-300">
-                <div>Block Index: #{result.block.index}</div>
-                <div className="break-all text-indigo-300">Hash: {result.block.block_hash}</div>
-                <div className="break-all text-emerald-300">IPFS CID: {result.ipfs_cid}</div>
-                <div>
-                  Trust Awarded: +{result.block.data.trust_score_awarded}{' '}
-                  {result.block.data.badge_awarded ? `(${result.block.data.badge_awarded})` : '(Flagged)'}
-                </div>
+        <ol className="divide-y divide-[var(--border)] border-b border-[var(--border)] text-[13px]">
+          <li className="flex items-start gap-3 px-5 py-3.5">
+            <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.6} />
+            <div>
+              <div className="font-medium text-[var(--text)]">1. PDPA &amp; Score Hashing</div>
+              <div className="text-[12px] text-[var(--muted)]">
+                แฮชรหัสนักศึกษาและผลสอบด้วย SHA-256 ไม่เก็บชื่อจริงบนเชน
               </div>
-            )}
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-slate-300">ผลการโหวตจาก 5 Validator Nodes:</div>
-              {result.consensus.votes.map((v) => (
-                <div
-                  key={v.node_id}
-                  className="flex items-center justify-between rounded-lg bg-slate-950/60 px-3 py-1.5 text-xs"
-                >
-                  <span className="text-slate-200">{v.node_name}</span>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-emerald-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {v.effective_weight.toFixed(1)}% (+{v.v_credit_reward} VC)
-                  </span>
-                </div>
-              ))}
             </div>
-          </div>
-        )}
-      </div>
+          </li>
+          <li className="flex items-start gap-3 px-5 py-3.5">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.6} />
+            <div>
+              <div className="font-medium text-[var(--text)]">2. AES-256-GCM → IPFS</div>
+              <div className="text-[12px] text-[var(--muted)]">
+                เข้ารหัสไฟล์หลักฐานสร้าง CID และแยกเก็บ AES Key ไว้เฉพาะ University DB
+              </div>
+            </div>
+          </li>
+          <li className="flex items-start gap-3 px-5 py-3.5">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" strokeWidth={1.6} />
+            <div>
+              <div className="font-medium text-[var(--text)]">3. PoIA BFT (≥ 66.7% / ≥ 3 Orgs)</div>
+              <div className="text-[12px] text-[var(--muted)]">
+                5 Validator Nodes ตรวจความถูกต้อง โหวตผ่านแล้วรับ +10 V-Credit
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <div className="p-5">
+          {result ? (
+            <div className="space-y-4">
+              <div
+                className="rounded-[4px] border px-3.5 py-2.5 text-[13px] font-medium"
+                style={{
+                  backgroundColor: 'var(--ok-bg)',
+                  borderColor: 'var(--ok-border)',
+                  color: 'var(--ok-ink)',
+                }}
+              >
+                {result.message}
+              </div>
+
+              {result.block && (
+                <dl className="space-y-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--surface-sunk)] p-3.5 font-mono text-[11px]">
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--muted)]">BLOCK INDEX</dt>
+                    <dd className="font-semibold text-[var(--text)]">#{result.block.index}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--muted)]">BLOCK HASH</dt>
+                    <dd className="break-all text-[var(--text)]">{result.block.block_hash}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--muted)]">IPFS CID</dt>
+                    <dd className="break-all text-[var(--ok-ink)]">{result.ipfs_cid}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--muted)]">TRUST AWARDED</dt>
+                    <dd className="text-[var(--text)]">
+                      +{result.block.data.trust_score_awarded}{' '}
+                      {result.block.data.badge_awarded ?? '(Flagged)'}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+
+              <div className="divide-y divide-[var(--border)] rounded-[4px] border border-[var(--border)] text-[12px]">
+                {result.consensus.votes.map((v) => (
+                  <div key={v.node_id} className="flex items-center justify-between px-3 py-2">
+                    <span className="truncate text-[var(--text)]">{v.node_name}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[var(--ok-ink)]">
+                      <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      {v.effective_weight.toFixed(1)}% (+{v.v_credit_reward} VC)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-[4px] border border-dashed border-[var(--border-strong)] p-5 text-center text-[13px] text-[var(--muted)]">
+              กด &ldquo;ส่งเข้า PoIA Consensus&rdquo; เพื่อดูผลการเข้ารหัส SHA-256, AES-256 และคะแนนโหวตของทั้ง 5 โหนดที่นี่
+            </div>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

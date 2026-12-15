@@ -26,7 +26,7 @@
 
 โปรเจกต์พัฒนาตามสถาปัตยกรรมมาตรฐานสาย Blockchain ยุคใหม่ แบ่งเป็น 2 ฝั่งชัดเจน:
 - **Backend Core (`backend/` — Rust + Axum):** แกน Blockchain, Cryptography (`SHA-256`, `AES-256-GCM`), PoIA Consensus, Off-Chain Storage Simulator และ REST API (`http://127.0.0.1:3001`)
-- **Web UI (`frontend/` — React + Vite + TypeScript + Tailwind CSS):** หน้าห้องสอบ AI สด, Blockchain Explorer, ห้องทดลองตรวจสอบ/จำลองการโจมตี 51%, และ Dashboard สถิติ/HR Verify (`http://127.0.0.1:5173`)
+- **Web UI & Edge AI (`frontend/` — React + Vite + TypeScript + Tailwind CSS + TensorFlow.js `COCO-SSD`):** หน้าห้องสอบ AI Deep Learning สดบนเบราว์เซอร์ (On-Device ตาม PDPA), Blockchain Explorer, ห้องทดลองตรวจสอบ/จำลองการโจมตี 51%, และ Dashboard สถิติ/HR Verify (`http://127.0.0.1:5173`)
 
 ```mermaid
 flowchart LR
@@ -106,9 +106,8 @@ flowchart LR
 
 1. **AI Exam Room (Live)** (`frontend/src/components/ExamRoom.tsx`)
    - ห้องสอบจริง 5 ข้อพร้อมตัวจับเวลาและตรวจคะแนนอัตโนมัติ
-   - เปิดกล้องเว็บแคมวิเคราะห์ภาพแบบเรียลไทม์ (จับกล้องมืด/ถูกปิด และการเคลื่อนไหวผิดปกติ)
+   - รัน **Real Edge AI (`TensorFlow.js` + `COCO-SSD lite_mobilenet_v2`)** บนเบราว์เซอร์ผู้สอบโดยตรง ตีกรอบ Bounding Box สดๆ ตรวจจับ **มือถือ (`cell phone`), บุคคลที่ 2 (`person >= 2`), หนังสือ/โน้ตบุ๊ก (`book`/`laptop`), ลุกออกจากกล้อง, และกล้องถูกปิด** (พร้อมปุ่มจำลองสำรองเผื่อไม่มีกล้อง)
    - ดักจับพฤติกรรมเบราว์เซอร์จริง: สลับแท็บ (`visibilitychange`), หลุดโฟกัส (`blur`), Copy/Paste และคลิกขวา
-   - มีปุ่มจำลองเหตุการณ์สำหรับ Demo หน้าห้อง (เจอมือถือ, เจอบุคคลที่ 2, มองออกนอกจอ)
    - กดส่งข้อสอบแล้วเข้ารหัส AES-256 → รัน PoIA Consensus → สร้าง Block ใหม่ลงเชนอัตโนมัติ
 2. **Blockchain Explorer** (`frontend/src/components/ChainExplorer.tsx`)
    - แสดง Block เชื่อมต่อกัน (เริ่มต้น 6 Blocks: Genesis `#0` + Exam `#1`–`#5`)

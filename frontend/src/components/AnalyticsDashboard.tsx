@@ -3,6 +3,7 @@ import {
   Award,
   BarChart3,
   Building2,
+  Check,
   CheckCircle2,
   Coins,
   GraduationCap,
@@ -32,7 +33,7 @@ export function AnalyticsDashboard({ analytics, onRefresh }: Props) {
       setVerifyRes(res);
       await onRefresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Verification failed');
+      alert(err instanceof Error ? err.message : 'ตรวจสอบข้อมูลไม่สำเร็จ');
     } finally {
       setLoading(false);
     }
@@ -40,178 +41,232 @@ export function AnalyticsDashboard({ analytics, onRefresh }: Props) {
 
   return (
     <div className="space-y-6">
-      {/* Top KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="text-xs text-slate-400">Total Linked Blocks</div>
-          <div className="mt-2 text-3xl font-bold text-white">{analytics.total_blocks}</div>
-          <div className="mt-1 text-xs text-indigo-300">
-            Genesis #0 + {analytics.total_exam_records} Exam Records
+      {/* Unified Editorial Metric Strip (no 4 identical rounded cards) */}
+      <section className="panel grid grid-cols-2 divide-y divide-[var(--border)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="px-6 py-4">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            Linked Blocks
+          </div>
+          <div className="mt-1 font-mono text-[28px] font-semibold leading-none text-[var(--text)]">
+            {analytics.total_blocks}
+          </div>
+          <div className="mt-1.5 text-[12px] text-[var(--muted)]">
+            Genesis #0 + {analytics.total_exam_records} Exam Blocks
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="text-xs text-slate-400">Clean Integrity Rate</div>
-          <div className="mt-2 text-3xl font-bold text-emerald-400">
+        <div className="px-6 py-4">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            Clean Integrity Rate
+          </div>
+          <div className="mt-1 font-mono text-[28px] font-semibold leading-none text-[var(--ok-ink)]">
             {analytics.overall_clean_rate_pct}%
           </div>
-          <div className="mt-1 text-xs text-slate-400">
-            Avg AI Score: {analytics.avg_ai_integrity_score}%
+          <div className="mt-1.5 text-[12px] text-[var(--muted)]">
+            Avg AI Score {analytics.avg_ai_integrity_score}%
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="text-xs text-slate-400">Validator V-Credits Issued</div>
-          <div className="mt-2 flex items-center gap-2 text-3xl font-bold text-amber-300">
-            <Coins className="h-6 w-6" /> {analytics.total_v_credits_issued}
+        <div className="px-6 py-4">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            Validator V-Credits
           </div>
-          <div className="mt-1 text-xs text-slate-400">Node Incentive Pool (Active)</div>
+          <div className="mt-1 flex items-center gap-2 font-mono text-[28px] font-semibold leading-none text-[var(--warn-ink)]">
+            <Coins className="h-5 w-5" strokeWidth={1.6} />
+            {analytics.total_v_credits_issued}
+          </div>
+          <div className="mt-1.5 text-[12px] text-[var(--muted)]">Consortium Incentive Pool</div>
         </div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="text-xs text-slate-400">External HR Verifications</div>
-          <div className="mt-2 text-3xl font-bold text-indigo-300">
+        <div className="px-6 py-4">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            External HR Checks
+          </div>
+          <div className="mt-1 font-mono text-[28px] font-semibold leading-none text-[var(--text)]">
             {analytics.recruiter_verifications_count}
           </div>
-          <div className="mt-1 text-xs text-slate-400">Fee Sharing → +5 VC / Node</div>
+          <div className="mt-1.5 text-[12px] text-[var(--muted)]">Fee Share +5 VC / Active Node</div>
         </div>
-      </div>
+      </section>
 
-      {/* External Recruiter / HR Verification Portal (Live Incentive Demo!) */}
-      <div className="rounded-2xl border border-indigo-500/30 bg-indigo-950/20 p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="flex items-center gap-2 text-base font-semibold text-white">
-              <Building2 className="h-4 w-4 text-indigo-400" />
-              External Recruiter / HR Verification Portal (Live Node Incentive Demo)
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-300">
-              บริษัทภายนอกตรวจสอบ Trust Score & Digital Badge ของนักศึกษาบนเชน → แบ่งค่าธรรมเนียมตรวจสอบ (+5 V-Credit) ให้ Validator Nodes อัตโนมัติ!
-            </p>
+      {/* External Recruiter / HR Verification Bar */}
+      <section className="panel">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-6 py-4">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+            <h2 className="text-[15px] font-semibold text-[var(--text)]">
+              External Recruiter / HR Verification (Node Incentive Trigger)
+            </h2>
           </div>
+          <span className="font-mono text-[11px] text-[var(--muted)]">
+            ตรวจสอบ Badge บนเชน → แบ่งค่าธรรมเนียม +5 V-Credit ให้โหนดที่ออนไลน์
+          </span>
         </div>
 
-        <form onSubmit={handleRecruiterVerify} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <input
-            required
-            value={studentId}
-            onChange={(e) => setStudentId(e.target.value)}
-            placeholder="รหัสนักศึกษา เช่น B6706876"
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white sm:col-span-4"
-          />
-          <input
-            required
-            value={company}
-            onChange={(e) => setCompany(e.target.value)}
-            placeholder="ชื่อบริษัทผู้ตรวจสอบ"
-            className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white sm:col-span-5"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 sm:col-span-3"
-          >
-            <Search className="h-4 w-4" />
-            {loading ? 'Verifying...' : 'ตรวจสอบบน Blockchain'}
-          </button>
-        </form>
+        <div className="p-6">
+          <form onSubmit={handleRecruiterVerify} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+            <input
+              required
+              value={studentId}
+              onChange={(e) => setStudentId(e.target.value)}
+              placeholder="รหัสนักศึกษา เช่น B6706876"
+              className="input-field font-mono sm:col-span-3"
+            />
+            <input
+              required
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="ชื่อบริษัท / องค์กรผู้ตรวจสอบ"
+              className="input-field sm:col-span-6"
+            />
+            <button type="submit" disabled={loading} className="btn-primary sm:col-span-3">
+              <Search className="h-4 w-4" strokeWidth={1.6} />
+              {loading ? 'กำลังตรวจสอบ...' : 'ตรวจสอบบน Blockchain'}
+            </button>
+          </form>
 
-        {verifyRes && (
-          <div
-            className={`mt-4 rounded-xl border p-4 text-xs ${
-              verifyRes.verified
-                ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-100'
-                : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
-            }`}
-          >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
-                <ShieldCheck className="h-4 w-4" />
-                {verifyRes.message}
-              </div>
-              {verifyRes.verified && (
-                <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 font-mono font-semibold text-amber-300">
-                  Trust Score: {verifyRes.total_trust_score} pts
-                </span>
-              )}
-            </div>
-            {verifyRes.verified && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <div className="text-slate-400">
-                    Student: <span className="font-semibold text-white">{verifyRes.student_name}</span> ({verifyRes.clean_exams}/{verifyRes.total_exams} Clean Exams)
-                  </div>
-                  <div className="mt-1 break-all font-mono text-[10px] text-slate-400">
-                    PDPA Hash: {verifyRes.student_id_hash}
-                  </div>
+          {verifyRes && (
+            <div
+              className="mt-4 rounded-[4px] border p-4 text-[13px]"
+              style={
+                verifyRes.verified
+                  ? {
+                      backgroundColor: 'var(--ok-bg)',
+                      borderColor: 'var(--ok-border)',
+                    }
+                  : {
+                      backgroundColor: 'var(--err-bg)',
+                      borderColor: 'var(--err-border)',
+                    }
+              }
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className="flex items-center gap-2 font-medium"
+                  style={{ color: verifyRes.verified ? 'var(--ok-ink)' : 'var(--err-ink)' }}
+                >
+                  <ShieldCheck className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                  {verifyRes.message}
                 </div>
-                <div className="space-y-1">
-                  <div className="font-semibold text-amber-300">Badges & University Perks Unlocked:</div>
-                  <div className="flex flex-wrap gap-1.5">
+                {verifyRes.verified && (
+                  <span
+                    className="rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--ok-border)',
+                      color: 'var(--ok-ink)',
+                    }}
+                  >
+                    TRUST SCORE: {verifyRes.total_trust_score} PTS
+                  </span>
+                )}
+              </div>
+
+              {verifyRes.verified && (
+                <div className="mt-3 grid grid-cols-1 gap-4 border-t border-[var(--ok-border)] pt-3 sm:grid-cols-2">
+                  <div>
+                    <div className="text-[var(--text)]">
+                      <strong>{verifyRes.student_name}</strong> ({verifyRes.clean_exams}/
+                      {verifyRes.total_exams} Clean Exams)
+                    </div>
+                    <div className="mt-1 break-all font-mono text-[11px] text-[var(--muted)]">
+                      PDPA HASH: {verifyRes.student_id_hash}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-start gap-1.5">
                     {verifyRes.badges.map((b, i) => (
                       <span
                         key={i}
-                        className="rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200"
+                        className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px]"
+                        style={{
+                          backgroundColor: 'var(--warn-bg)',
+                          borderColor: 'var(--warn-border)',
+                          color: 'var(--warn-ink)',
+                        }}
                       >
-                        🏅 {b}
+                        <Award className="h-3 w-3" strokeWidth={1.6} />
+                        {b}
                       </span>
                     ))}
                     {verifyRes.university_perks_unlocked.map((p, i) => (
                       <span
                         key={i}
-                        className="rounded-md bg-indigo-500/20 px-2 py-0.5 text-[11px] text-indigo-200"
+                        className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--text)]"
                       >
-                        ✨ {p}
+                        <Check className="h-3 w-3 text-[var(--ok-ink)]" strokeWidth={1.6} />
+                        {p}
                       </span>
                     ))}
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
 
-      {/* Validator Nodes Table (PoIA Incentive & Weight Cap) */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-        <h3 className="mb-1 flex items-center gap-2 text-base font-semibold text-white">
-          <Server className="h-4 w-4 text-indigo-400" />
-          PoIA Consortium Validator Nodes & Incentive Ledger
-        </h3>
-        <p className="mb-4 text-xs text-slate-400">
-          แต่ละหน่วยงานถูกจำกัดน้ำหนักโหวตสูงสุดไม่เกิน 25% และได้รับ V-Credit จากการตรวจสอบ Block + ค่าธรรมเนียมตรวจสอบจากบริษัทภายนอก
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+      {/* Consortium Validator Nodes Table */}
+      <section className="panel">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-6 py-4">
+          <div className="flex items-center gap-2">
+            <Server className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+            <h3 className="text-[15px] font-semibold text-[var(--text)]">
+              PoIA Consortium Validator Nodes &amp; Incentive Ledger
+            </h3>
+          </div>
+          <span className="font-mono text-[11px] text-[var(--muted)]">
+            MAX WEIGHT CAP ≤ 25% / ORG • SUPERMAJORITY ≥ 66.7%
+          </span>
+        </div>
+
+        <div className="overflow-x-auto px-6 py-3">
+          <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="border-b border-slate-800 text-slate-400">
-                <th className="py-2 pr-3">Node / Organization</th>
-                <th className="py-2 pr-3">Role</th>
-                <th className="py-2 pr-3">Weight (Cap ≤25%)</th>
-                <th className="py-2 pr-3">V-Credit Reward</th>
-                <th className="py-2 pr-3">Blocks Validated</th>
-                <th className="py-2">Status</th>
+              <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase text-[var(--muted)]">
+                <th className="py-2.5 pr-4">Validator / Organization</th>
+                <th className="py-2.5 pr-4">Role</th>
+                <th className="py-2.5 pr-4 text-right">Weight</th>
+                <th className="py-2.5 pr-4 text-right">V-Credit</th>
+                <th className="py-2.5 pr-4 text-right">Blocks</th>
+                <th className="py-2.5 text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-[var(--border)]">
               {analytics.validators.map((node) => (
                 <tr key={node.id}>
-                  <td className="py-3 pr-3">
-                    <div className="font-semibold text-white">{node.name}</div>
-                    <div className="text-[11px] text-slate-400">{node.organization}</div>
+                  <td className="py-3 pr-4">
+                    <div className="font-medium text-[var(--text)]">{node.name}</div>
+                    <div className="text-[12px] text-[var(--muted)]">{node.organization}</div>
                   </td>
-                  <td className="py-3 pr-3 text-slate-300">{node.role}</td>
-                  <td className="py-3 pr-3 font-mono font-semibold text-indigo-300">
+                  <td className="py-3 pr-4 text-[12px] text-[var(--muted)]">{node.role}</td>
+                  <td className="py-3 pr-4 text-right font-mono font-medium text-[var(--text)]">
                     {node.reputation_weight.toFixed(1)}%
                   </td>
-                  <td className="py-3 pr-3 font-mono font-bold text-amber-300">
+                  <td className="py-3 pr-4 text-right font-mono font-semibold text-[var(--warn-ink)]">
                     {node.v_credits} VC
                   </td>
-                  <td className="py-3 pr-3 font-mono text-slate-200">{node.blocks_validated}</td>
-                  <td className="py-3">
+                  <td className="py-3 pr-4 text-right font-mono text-[var(--text)]">
+                    {node.blocks_validated}
+                  </td>
+                  <td className="py-3 text-right">
                     {node.status === 'ACTIVE' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-300">
-                        <CheckCircle2 className="h-3 w-3" /> ACTIVE
+                      <span
+                        className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-medium"
+                        style={{
+                          backgroundColor: 'var(--ok-bg)',
+                          borderColor: 'var(--ok-border)',
+                          color: 'var(--ok-ink)',
+                        }}
+                      >
+                        <CheckCircle2 className="h-3 w-3" strokeWidth={1.6} />
+                        ACTIVE
                       </span>
                     ) : (
-                      <span className="rounded-full bg-rose-500/20 px-2.5 py-0.5 font-semibold text-rose-300">
+                      <span
+                        className="inline-flex rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--err-bg)',
+                          borderColor: 'var(--err-border)',
+                          color: 'var(--err-ink)',
+                        }}
+                      >
                         SLASHED ({node.slashed_count}x)
                       </span>
                     )}
@@ -221,115 +276,132 @@ export function AnalyticsDashboard({ analytics, onRefresh }: Props) {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {/* Course & Faculty Stats + Student Leaderboard */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Course & Faculty Stats */}
-        <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-white">
-            <BarChart3 className="h-4 w-4 text-emerald-400" />
-            สถิติความโปร่งใสแยกตามรายวิชาและสาขา
-          </h3>
-
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              By Faculty / Department
-            </div>
-            {analytics.faculty_stats.map((f) => (
-              <div
-                key={f.faculty}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs"
-              >
-                <div className="flex justify-between font-semibold text-white">
-                  <span>{f.faculty}</span>
-                  <span className="text-emerald-400">{f.clean_rate_pct}% Clean</span>
-                </div>
-                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${f.clean_rate_pct}%` }}
-                  />
-                </div>
-                <div className="mt-1 text-[11px] text-slate-400">
-                  {f.total_exams} exams • Avg AI Integrity: {f.avg_ai_integrity}%
-                </div>
-              </div>
-            ))}
+      {/* Asymmetric 7/5 Split: Course/Faculty Stats & Student Trust Registry */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="panel lg:col-span-7">
+          <div className="flex items-center gap-2 border-b border-[var(--border)] px-6 py-4">
+            <BarChart3 className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+            <h3 className="text-[15px] font-semibold text-[var(--text)]">
+              สถิติความโปร่งใสแยกตามสาขาและรายวิชา
+            </h3>
           </div>
 
-          <div className="space-y-2 pt-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              By Course
-            </div>
-            <div className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
-              {analytics.course_stats.map((c) => (
-                <div key={c.course_code} className="flex items-center justify-between p-3 text-xs">
-                  <div>
-                    <div className="font-semibold text-white">
-                      {c.course_code} — {c.course_name}
-                    </div>
-                    <div className="text-[11px] text-slate-400">{c.faculty}</div>
+          <div className="divide-y divide-[var(--border)]">
+            <div className="space-y-4 p-6">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                By Faculty / Department
+              </div>
+              {analytics.faculty_stats.map((f) => (
+                <div key={f.faculty}>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="font-medium text-[var(--text)]">{f.faculty}</span>
+                    <span className="font-mono text-[12px] text-[var(--ok-ink)]">
+                      {f.clean_rate_pct}% Clean • AI Avg {f.avg_ai_integrity}% ({f.total_exams})
+                    </span>
                   </div>
-                  <div className="text-right font-mono">
-                    <div className="text-emerald-400">AI Avg: {c.avg_ai_integrity}%</div>
-                    <div className="text-[11px] text-slate-400">
-                      {c.clean_count} Clean / {c.flagged_count} Flagged
-                    </div>
+                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-[2px] bg-[var(--surface-sunk)]">
+                    <div
+                      className="h-full"
+                      style={{ width: `${f.clean_rate_pct}%`, backgroundColor: 'var(--ok-ink)' }}
+                    />
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
 
-        {/* Student Trust Score & Badges */}
-        <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-6">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-white">
-            <GraduationCap className="h-4 w-4 text-amber-400" />
-            Student Trust Score & Digital Badges
-          </h3>
-          <div className="space-y-3">
+            <div className="px-6 py-4">
+              <div className="mb-2 font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                By Course
+              </div>
+              <table className="w-full text-left text-[12px]">
+                <thead>
+                  <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase text-[var(--muted)]">
+                    <th className="py-2 pr-3">Course</th>
+                    <th className="py-2 pr-3 text-right">AI Avg</th>
+                    <th className="py-2 text-right">Clean / Flagged</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {analytics.course_stats.map((c) => (
+                    <tr key={c.course_code}>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-medium text-[var(--text)]">
+                          <span className="font-mono">{c.course_code}</span> — {c.course_name}
+                        </div>
+                        <div className="text-[11px] text-[var(--muted)]">{c.faculty}</div>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-mono font-semibold text-[var(--ok-ink)]">
+                        {c.avg_ai_integrity}%
+                      </td>
+                      <td className="py-2.5 text-right font-mono text-[var(--muted)]">
+                        {c.clean_count} / {c.flagged_count}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel lg:col-span-5">
+          <div className="flex items-center gap-2 border-b border-[var(--border)] px-6 py-4">
+            <GraduationCap className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+            <h3 className="text-[15px] font-semibold text-[var(--text)]">
+              Student Trust Score &amp; Badges
+            </h3>
+          </div>
+
+          <div className="divide-y divide-[var(--border)]">
             {analytics.student_profiles.map((s) => (
-              <div
-                key={s.student_id_hash}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs"
-              >
+              <div key={s.student_id_hash} className="p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-sm font-semibold text-white">
-                      {s.student_id} — {s.student_name}
+                    <div className="text-[14px] font-semibold text-[var(--text)]">
+                      <span className="font-mono">{s.student_id}</span> — {s.student_name}
                     </div>
-                    <div className="text-slate-400">
+                    <div className="text-[12px] text-[var(--muted)]">
                       {s.faculty} • {s.clean_exams} Clean / {s.flagged_exams} Flagged
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 font-mono text-sm font-bold text-amber-300">
-                    <Award className="h-3.5 w-3.5" /> {s.total_trust_score} pts
+                  <div
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[12px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--warn-bg)',
+                      borderColor: 'var(--warn-border)',
+                      color: 'var(--warn-ink)',
+                    }}
+                  >
+                    <Award className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    {s.total_trust_score} pts
                   </div>
                 </div>
 
-                {s.badges.length > 0 && (
+                {(s.badges.length > 0 || s.perks.length > 0) && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {s.badges.map((b, i) => (
                       <span
                         key={i}
-                        className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-200"
+                        className="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[10px]"
+                        style={{
+                          backgroundColor: 'var(--warn-bg)',
+                          borderColor: 'var(--warn-border)',
+                          color: 'var(--warn-ink)',
+                        }}
                       >
-                        🏅 {b}
+                        <Award className="h-3 w-3" strokeWidth={1.6} />
+                        {b}
                       </span>
                     ))}
-                  </div>
-                )}
-
-                {s.perks.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {s.perks.map((p, i) => (
                       <span
                         key={i}
-                        className="rounded-md bg-indigo-500/15 px-2 py-0.5 text-[11px] text-indigo-300"
+                        className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--border)] bg-[var(--surface-sunk)] px-2 py-0.5 text-[11px] text-[var(--text)]"
                       >
-                        ✨ {p}
+                        <Check className="h-3 w-3 text-[var(--ok-ink)]" strokeWidth={1.6} />
+                        {p}
                       </span>
                     ))}
                   </div>
@@ -337,7 +409,7 @@ export function AnalyticsDashboard({ analytics, onRefresh }: Props) {
               </div>
             ))}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

@@ -8,10 +8,10 @@ Authors: นายพงศ์พิพัฒน์ พงเจริญ (`B670
 
 ## Tech Stack
 - **Blockchain Core & API (`backend/`):** Rust + Axum + `sha2` (SHA-256) + `aes-gcm` (AES-256-GCM)
-- **Web UI (`frontend/`):** React + Vite + TypeScript + Tailwind CSS
+- **Web UI & Edge AI (`frontend/`):** React + Vite + TypeScript + Tailwind CSS + TensorFlow.js (`@tensorflow-models/coco-ssd`)
 
 ## Key Features
-- **Live AI Exam Room:** ห้องสอบจริง 5 ข้อ พร้อม Webcam CV Analysis, Real Tab-Switch / Copy-Paste Detection, Stage Demo Triggers และส่งผลสอบเข้า PoIA Blockchain อัตโนมัติ
+- **Live AI Exam Room (Real Edge AI):** ห้องสอบจริง 5 ข้อ รันโมเดล Deep Learning **TensorFlow.js (`COCO-SSD MobileNetV2`)** บนเบราว์เซอร์โดยตรง (ตาม PDPA) ตีกรอบตรวจจับ **มือถือ, บุคคลที่ 2, หนังสือ/โน้ตบุ๊ก, ออกจากกล้อง** + ดักจับการสลับแท็บ/Copy-Paste จริง และส่งผลสอบเข้า PoIA Blockchain อัตโนมัติ
 - **Blockchain Explorer:** แสดง Block เชื่อมต่อกันตั้งแต่เริ่มต้น 6 Blocks (`Genesis #0` + `5 Exam Blocks`) พร้อมทดสอบ PDPA & Committee AES-256 Decryption
 - **PoIA Consensus & 51% Attack Lab:** จำลอง 5 Validator Nodes ข้ามสถาบัน (Weight Cap ≤ 25%, Supermajority ≥ 66.7% & ≥ 3 Orgs, Reputation Slashing) + จำลองการแอบแก้ไขข้อมูล On-Chain / Off-Chain DB / Off-Chain IPFS
 - **Analytics, Trust Badges & HR Verification:** สถิติแยกตามรายวิชาและสาขา, Student Trust Score/Badges และระบบ HR Verify ที่แจก `+5 V-Credit` ให้ Validator Nodes แบบเรียลไทม์
