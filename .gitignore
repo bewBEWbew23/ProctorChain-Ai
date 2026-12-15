@@ -6,6 +6,9 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
+# Local private notes (keep local, do not push)
+PRESENTATION_SCRIPT.md
+
 # macOS / IDE metadata
 .DS_Store
 *.swp
